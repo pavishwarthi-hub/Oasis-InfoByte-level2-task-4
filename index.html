@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login System</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.container {
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  padding: 28px;
+  border-radius: 14px;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.2);
+}
+
+h1 {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid #bbb;
+  border-radius: 8px;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  background: #667eea;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #5568d8;
+}
+
+.message {
+  min-height: 20px;
+  font-size: 14px;
+  margin-top: 5px;
+}
+
+.error { color: red; }
+.success { color: green; }
+
+.link {
+  text-align: center;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.link span {
+  color: #667eea;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.hidden {
+  display: none;
+}
+
+.dashboard {
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- REGISTER -->
+<div id="registerPage">
+<h1>Register</h1>
+
+<input type="text" id="regUser" placeholder="Username">
+<input type="email" id="regEmail" placeholder="Email">
+<input type="password" id="regPass" placeholder="Password">
+
+<button onclick="register()">Register</button>
+
+<div id="regMsg" class="message"></div>
+
+<div class="link">
+Already have account? <span onclick="showLogin()">Login</span>
+</div>
+</div>
+
+<!-- LOGIN -->
+<div id="loginPage" class="hidden">
+<h1>Login</h1>
+
+<input type="text" id="loginUser" placeholder="Username or Email">
+<input type="password" id="loginPass" placeholder="Password">
+
+<button onclick="login()">Login</button>
+
+<div id="loginMsg" class="message"></div>
+
+<div class="link">
+No account? <span onclick="showRegister()">Register</span>
+</div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="hidden dashboard">
+<h1>Dashboard</h1>
+<h3 id="welcome"></h3>
+
+<button onclick="logout()" style="background:red;margin-top:20px;">
+Logout
+</button>
+</div>
+
+</div>
+
+<script>
+// ---------------- STORAGE ----------------
+const USERS_KEY = "users";
+const SESSION_KEY = "session";
+
+function getUsers(){
+  return JSON.parse(localStorage.getItem(USERS_KEY)) || [];
+}
+
+function saveUsers(users){
+  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
+
+function setSession(user){
+  localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+}
+
+function getSession(){
+  return JSON.parse(localStorage.getItem(SESSION_KEY));
+}
+
+function clearSession(){
+  localStorage.removeItem(SESSION_KEY);
+}
+
+// ---------------- UI SWITCH ----------------
+function showRegister(){
+  document.getElementById("registerPage").classList.remove("hidden");
+  document.getElementById("loginPage").classList.add("hidden");
+  document.getElementById("dashboard").classList.add("hidden");
+}
+
+function showLogin(){
+  document.getElementById("loginPage").classList.remove("hidden");
+  document.getElementById("registerPage").classList.add("hidden");
+  document.getElementById("dashboard").classList.add("hidden");
+}
+
+// ---------------- HASH PASSWORD ----------------
+async function hashPassword(pass){
+  const enc = new TextEncoder().encode(pass);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", enc);
+  return [...new Uint8Array(hashBuffer)]
+    .map(b => b.toString(16).padStart(2,"0"))
+    .join("");
+}
+
+// ---------------- VALIDATION ----------------
+function validPassword(p){
+  return p.length >= 8 && /\d/.test(p);
+}
+
+// ---------------- REGISTER ----------------
+async function register(){
+  let user = document.getElementById("regUser").value.trim();
+  let email = document.getElementById("regEmail").value.trim();
+  let pass = document.getElementById("regPass").value;
+
+  let msg = document.getElementById("regMsg");
+
+  if(!user || !email || !pass){
+    msg.innerHTML = "All fields required";
+    msg.className = "message error";
+    return;
+  }
+
+  if(!validPassword(pass)){
+    msg.innerHTML = "Password must be 8+ chars and include number";
+    msg.className = "message error";
+    return;
+  }
+
+  let users = getUsers();
+
+  let exists = users.find(u => u.user === user || u.email === email);
+  if(exists){
+    msg.innerHTML = "User already exists";
+    msg.className = "message error";
+    return;
+  }
+
+  let hashed = await hashPassword(pass);
+
+  users.push({user, email, pass: hashed});
+  saveUsers(users);
+
+  msg.innerHTML = "Registered successfully!";
+  msg.className = "message success";
+
+  setTimeout(showLogin, 1000);
+}
+
+// ---------------- LOGIN ----------------
+async function login(){
+  let id = document.getElementById("loginUser").value.trim();
+  let pass = document.getElementById("loginPass").value;
+
+  let msg = document.getElementById("loginMsg");
+
+  if(!id || !pass){
+    msg.innerHTML = "All fields required";
+    msg.className = "message error";
+    return;
+  }
+
+  let users = getUsers();
+  let hashed = await hashPassword(pass);
+
+  let found = users.find(u =>
+    (u.user === id || u.email === id) && u.pass === hashed
+  );
+
+  if(!found){
+    msg.innerHTML = "Invalid credentials";
+    msg.className = "message error";
+    return;
+  }
+
+  setSession(found);
+  openDashboard(found);
+}
+
+// ---------------- DASHBOARD ----------------
+function openDashboard(user){
+  document.getElementById("registerPage").classList.add("hidden");
+  document.getElementById("loginPage").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+
+  document.getElementById("welcome").innerText =
+    "Welcome " + user.user;
+}
+
+// ---------------- LOGOUT ----------------
+function logout(){
+  clearSession();
+  showLogin();
+}
+
+// ---------------- AUTO LOGIN CHECK ----------------
+window.onload = function(){
+  let session = getSession();
+  if(session){
+    openDashboard(session);
+  } else {
+    showRegister();
+  }
+};
+</script>
+
+</body>
+</html>
